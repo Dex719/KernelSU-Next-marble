@@ -100,6 +100,23 @@ esac
 scripts/config --file "${OUT_DIR}/.config" -e KSU
 if [[ "${ENABLE_SUSFS}" == "true" ]]; then
   scripts/config --file "${OUT_DIR}/.config" -e KSU_SUSFS
+  # Force the SUSFS sub-features that Play Integrity hiding needs.
+  # The upstream pipeline only enables KSU_SUSFS and leaves the sub-options at
+  # their Kconfig defaults (SUS_PATH and SPOOF_UNAME default to OFF), which is
+  # why stock builds lack them. Enable them explicitly before olddefconfig.
+  scripts/config --file "${OUT_DIR}/.config" \
+    -e KSU_SUSFS_SUS_PATH \
+    -e KSU_SUSFS_SUS_MOUNT \
+    -e KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT \
+    -e KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT \
+    -e KSU_SUSFS_SUS_KSTAT \
+    -e KSU_SUSFS_TRY_UMOUNT \
+    -e KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT \
+    -e KSU_SUSFS_SPOOF_UNAME \
+    -e KSU_SUSFS_ENABLE_LOG \
+    -e KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
+    -e KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
+    -e KSU_SUSFS_OPEN_REDIRECT || true
 fi
 
 LTO="${LTO:-thin}"
@@ -135,6 +152,16 @@ fi
 if [[ "${ENABLE_SUSFS}" == "true" ]] && ! grep -q '^CONFIG_KSU_SUSFS=y$' "${OUT_DIR}/.config"; then
   echo "::error::CONFIG_KSU_SUSFS is not enabled in the final kernel config"
   exit 1
+fi
+if [[ "${ENABLE_SUSFS}" == "true" ]]; then
+  for req in CONFIG_KSU_SUSFS_SUS_PATH CONFIG_KSU_SUSFS_SPOOF_UNAME; do
+    if ! grep -q "^${req}=y$" "${OUT_DIR}/.config"; then
+      echo "::error::${req} is not enabled in the final kernel config (required for PI hiding)"
+      exit 1
+    fi
+  done
+  echo "SUSFS required sub-features present:" | tee -a "${RELEASE_DIR}/build.log"
+  grep -E '^CONFIG_KSU_SUSFS' "${OUT_DIR}/.config" | tee -a "${RELEASE_DIR}/build.log"
 fi
 
 targets=(Image dtbs)
