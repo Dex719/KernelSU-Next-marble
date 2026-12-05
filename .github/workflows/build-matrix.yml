@@ -22,6 +22,7 @@ on:
         options:
           - aosp-pablo
           - clo-marble
+          - LineageOS
       all_sources:
         description: "Build BOTH aosp-pablo and clo-marble and make one combined zip (tick both managers; leave source_ref empty)"
         type: boolean
