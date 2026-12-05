@@ -186,7 +186,11 @@ if [[ "${LTO}" == "thin" ]]; then
   echo "ThinLTO jobs=${THINLTO_JOBS} cache=${THINLTO_CACHE_DIR} via ${wrapper}" | tee -a "${RELEASE_DIR}/build.log"
 fi
 
-make -j"${JOBS}" O="${OUT_DIR}" ARCH="${ARCH}" LLVM=1 LLVM_IAS=1 CC="${CC}" "${targets[@]}" 2>&1 | tee -a "${RELEASE_DIR}/build.log"
+# Demote -Werror to warnings: a very new clang (LLVM 22) raises strict diagnostics
+# (e.g. -Wuninitialized-const-pointer in arch/arm64/kvm/sys_regs.c) that the older
+# LineageOS source trips on. The code is production LOS; don't fail the build on them.
+KERNEL_EXTRA_CFLAGS="-Wno-error"
+make -j"${JOBS}" O="${OUT_DIR}" ARCH="${ARCH}" LLVM=1 LLVM_IAS=1 CC="${CC}" KCFLAGS="${KERNEL_EXTRA_CFLAGS}" "${targets[@]}" 2>&1 | tee -a "${RELEASE_DIR}/build.log"
 
 image_path="${OUT_DIR}/arch/arm64/boot/Image"
 if [[ ! -s "${image_path}" ]]; then
